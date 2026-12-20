@@ -49,7 +49,6 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
   const [t, setT] = useState(0);
   const [main, setMain] = useState(false);
   const [mulai, setMulai] = useState(false);
-  const [lembut, setLembut] = useState(false);
   const [subtitle, setSubtitle] = useState(true);
   const [suara, setSuara] = useState(true);
   const [ditonton, setDitonton] = useState(0);
@@ -59,12 +58,11 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
   const terakhirSimpan = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const layarRef = useRef<HTMLDivElement>(null);
-  const keadaan = useRef({ t: 0, ditonton: 0, lembut: false, progresif: false });
+  const keadaan = useRef({ t: 0, ditonton: 0, progresif: false });
 
   const seg = segmenPada(t);
   const step = mulai ? seg.step : 0;
-  const napas = napasPada(t, lembut);
-  const ketuntasan = Math.min(100, Math.round((ditonton / DURASI_VIDEO) * 100));
+  const napas = napasPada(t, false);
   const selesai = t >= DURASI_VIDEO;
   const berjalan = main && !selesai;
 
@@ -72,13 +70,12 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
     const k = keadaan.current;
     k.t = t;
     k.ditonton = ditonton;
-    k.lembut = lembut;
-    if (t >= 159 && !lembut) k.progresif = true;
+    if (t >= 159) k.progresif = true;
   });
 
   const jenisSaatIni = useCallback((): Jenis => {
     const k = keadaan.current;
-    return k.lembut ? "lembut" : k.progresif ? "progresif" : "standar";
+    return k.progresif ? "progresif" : "standar";
   }, []);
 
   const simpan = useCallback(async () => {
@@ -165,7 +162,7 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
     }
     if (!mulai) {
       setMulai(true);
-      sesiDibuat.current = mulaiSesi(lembut ? "lembut" : "standar").then((id) => {
+      sesiDibuat.current = mulaiSesi("standar").then((id) => {
         sesiId.current = id;
         return id;
       });
@@ -186,18 +183,6 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
     if (videoRef.current) videoRef.current.currentTime = tujuan;
   }
 
-  function lewatiTahap() {
-    const i = SEGMEN.indexOf(seg);
-    lompatKe(SEGMEN[i + 1]?.mulai ?? DURASI_VIDEO);
-  }
-
-  async function hentikan() {
-    setMain(false);
-    videoRef.current?.pause();
-    await simpan();
-    router.push("/e-diary");
-  }
-
   async function keDiary() {
     await simpan();
     router.push("/e-diary");
@@ -213,7 +198,6 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
   /* ---------- Tampilan ---------- */
   const labelBab = (() => {
     let bab = seg.bab;
-    if (lembut && seg.siklus) bab = bab.replace(/Pola (standar|progresif) [\d :]+/, "Pola lembut 4 : 6");
     if (napas.siklus && seg.siklus)
       bab += ` · siklus ${napas.siklus} dari ${seg.siklus.pola === "standar" ? 4 : 8}`;
     return bab;
@@ -356,37 +340,9 @@ export function RuangLatihan({ diaryTertunda }: { diaryTertunda: number | null }
             </h2>
             <Pill>5 menit</Pill>
           </div>
-          <p className="text-[14px] leading-[1.5] text-soft">Ketuntasan video {ketuntasan}%</p>
 
           {step === 2 && <TigaFase />}
 
-          {!mulai ? (
-            <div>
-              <Button varian="mustard" onClick={putar}>
-                Putar video
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-[10px]">
-              <Button varian="mustard" onClick={berjalan ? jeda : putar}>
-                {berjalan ? "Jeda" : selesai ? "Putar ulang" : "Lanjutkan"}
-              </Button>
-              <Button varian="outline" onClick={lewatiTahap} disabled={selesai}>
-                Lewati tahap
-              </Button>
-              <Button
-                varian="outline"
-                onClick={() => setLembut((x) => !x)}
-                aria-pressed={lembut}
-                className={lembut ? "bg-blush" : ""}
-              >
-                {lembut ? "Pakai tahan napas" : "Tanpa tahan napas"}
-              </Button>
-              <Button varian="outline" onClick={hentikan}>
-                Hentikan
-              </Button>
-            </div>
-          )}
         </section>
 
         {/* Kolom kanan */}
@@ -547,8 +503,8 @@ function KolomAwal({ t, onPilih }: { t: number; onPilih: (detik: number) => void
           ))}
         </ol>
         <p className="pt-2 text-[13px] leading-[1.5] text-soft">
-          Belum kuat menahan napas 7 detik? Tetap di pola standar, atau tekan &quot;Tanpa tahan napas&quot; untuk
-          pola lembut 4 : 6.
+          Belum kuat menahan napas 7 detik? Lewati saja hitungan tahan dan
+          bernapaslah dengan pola lembut 4 : 6.
         </p>
       </section>
       <KartuMini />
@@ -642,7 +598,7 @@ function PanduanStep2() {
         <p className="text-[14px] text-soft">Urutan latihan inti</p>
         <p className="text-[16px] font-bold text-plum">4 siklus pola standar → 4 siklus pola progresif</p>
         <p className="text-[14px] text-soft">
-          Bila belum kuat atau terasa pusing, tetap di pola standar, atau tekan &quot;Tanpa tahan napas&quot; untuk
+          Bila belum kuat atau terasa pusing, lewati hitungan tahan dan bernapaslah dengan
           pola lembut 4 : 6.
         </p>
       </section>
