@@ -10,7 +10,8 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Supabase belum diatur, atau mode contoh: halaman tetap bisa dibuka.
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+  const demo = process.env.NODE_ENV === "development" && process.env.MBE_DEMO === "1";
+  if (demo || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     return response;
   }
 
@@ -52,5 +53,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|figma/|.*\\.svg$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|figma/|video/|audio/|.*\\.svg$).*)"],
 };

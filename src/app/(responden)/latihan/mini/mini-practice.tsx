@@ -11,31 +11,133 @@ const TARIK = 4;
 const EMBUS = 6;
 const SIKLUS = DURASI_MINI / (TARIK + EMBUS); // 4
 
+type Fase = "tarik" | "embus" | "selesai";
+
+/** Keadaan napas pada detik t: siklus ke-, fase, hitungan (1, 2, 3, …), ukuran bola 0–1, dan posisi dalam siklus 0–1. */
 function keadaan(t: number) {
   const ke = Math.min(SIKLUS - 1, Math.floor(t / (TARIK + EMBUS)));
   const dalam = t - ke * (TARIK + EMBUS);
-  if (t >= DURASI_MINI) return { siklus: SIKLUS, fase: "selesai" as const, sisa: 0, skala: 0.72 };
-  if (dalam < TARIK) {
-    const p = dalam / TARIK;
-    return { siklus: ke + 1, fase: "tarik" as const, sisa: Math.ceil(TARIK - dalam), skala: 0.72 + 0.28 * ease(p) };
+  if (t >= DURASI_MINI) {
+    return { siklus: SIKLUS, fase: "selesai" as Fase, sisa: 0, hitung: 0, ukuran: 0, posisi: 1 };
   }
-  const p = (dalam - TARIK) / EMBUS;
-  return { siklus: ke + 1, fase: "embus" as const, sisa: Math.ceil(TARIK + EMBUS - dalam), skala: 1 - 0.28 * ease(p) };
+  const posisi = dalam / (TARIK + EMBUS);
+  if (dalam < TARIK) {
+    return {
+      siklus: ke + 1,
+      fase: "tarik" as Fase,
+      sisa: Math.ceil(TARIK - dalam),
+      hitung: Math.floor(dalam) + 1,
+      ukuran: ease(dalam / TARIK),
+      posisi,
+    };
+  }
+  const d = dalam - TARIK;
+  return {
+    siklus: ke + 1,
+    fase: "embus" as Fase,
+    sisa: Math.ceil(EMBUS - d),
+    hitung: Math.floor(d) + 1,
+    ukuran: 1 - ease(d / EMBUS),
+    posisi,
+  };
 }
 
 function ease(x: number) {
   return 0.5 - Math.cos(Math.PI * Math.min(1, Math.max(0, x))) / 2;
 }
 
-function bicara(teks: string) {
-  if (typeof speechSynthesis === "undefined") return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(teks);
-  u.lang = "id-ID";
-  u.rate = 0.85;
-  const v = speechSynthesis.getVoices().find((x) => x.lang.startsWith("id"));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
+/* Panduan suara: rekaman ElevenLabs (suara "Selva"), sama dengan narasi video. */
+const KLIP: Record<Fase, string> = {
+  tarik: "/audio/mini/tarik.mp3",
+  embus: "/audio/mini/embus.mp3",
+  selesai: "/audio/mini/selesai.mp3",
+};
+
+/* Warna mengikuti video panduan. */
+const WARNA = {
+  tarik: { bola: "#d62f6a", angka: "#ffffff", label: "#f07aa0", cincin: "#d62f6a" },
+  embus: { bola: "#f6e1c3", angka: "#5a1230", label: "#f6e1c3", cincin: "#f6e1c3" },
+};
+
+/** Titik pada lingkaran, 0 = atas, searah jarum jam. */
+function titik(r: number, p: number) {
+  const a = p * 2 * Math.PI - Math.PI / 2;
+  return [200 + r * Math.cos(a), 200 + r * Math.sin(a)] as const;
+}
+
+function busur(r: number, dari: number, ke: number) {
+  const [x1, y1] = titik(r, dari);
+  const [x2, y2] = titik(r, ke);
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${ke - dari > 0.5 ? 1 : 0} 1 ${x2} ${y2}`;
+}
+
+const BAGIAN_TARIK = TARIK / (TARIK + EMBUS);
+const CELAH = 0.008;
+const R_CINCIN = 172;
+
+function PenandaNapas({ k, mulai }: { k: ReturnType<typeof keadaan>; mulai: boolean }) {
+  const fase = !mulai || k.fase === "selesai" ? "embus" : k.fase;
+  const w = WARNA[fase];
+  const ukuran = !mulai ? 0.5 : k.fase === "selesai" ? 0.35 : k.ukuran;
+  const r = 62 + 58 * ukuran;
+  const posisi = mulai ? k.posisi : 0;
+  const [dx, dy] = titik(R_CINCIN, posisi);
+  const segmen = [
+    { dari: CELAH, ke: BAGIAN_TARIK - CELAH, warna: WARNA.tarik.cincin },
+    { dari: BAGIAN_TARIK + CELAH, ke: 1 - CELAH, warna: WARNA.embus.cincin },
+  ];
+  return (
+    <svg viewBox="0 0 400 400" className="size-full" aria-hidden>
+      <defs>
+        <radialGradient id="mini-cahaya">
+          <stop offset="0%" stopColor={w.bola} stopOpacity="0.45" />
+          <stop offset="100%" stopColor={w.bola} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="mini-bola" cx="50%" cy="40%" r="65%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* Cincin fase: redup sebagai jalur, terang untuk bagian yang sudah dilalui */}
+      {segmen.map((g) => (
+        <path key={g.dari} d={busur(R_CINCIN, g.dari, g.ke)} fill="none" stroke={g.warna} strokeOpacity="0.28" strokeWidth="5" strokeLinecap="round" />
+      ))}
+      {segmen.map((g) =>
+        posisi > g.dari ? (
+          <path
+            key={`p${g.dari}`}
+            d={busur(R_CINCIN, g.dari, Math.min(g.ke, posisi))}
+            fill="none"
+            stroke={g.warna}
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+        ) : null,
+      )}
+      <circle cx="200" cy="200" r="156" fill="none" stroke="#ffffff" strokeOpacity="0.14" strokeWidth="1.5" />
+      <circle cx="200" cy="200" r={r + 34} fill="url(#mini-cahaya)" />
+      <circle cx="200" cy="200" r={r} fill={w.bola} />
+      <circle cx="200" cy="200" r={r} fill="url(#mini-bola)" />
+      {mulai && k.fase !== "selesai" && (
+        <>
+          <circle cx="200" cy="200" r="34" fill="#ffffff" fillOpacity={fase === "tarik" ? 0.12 : 0.35} />
+          <text
+            x="200"
+            y="200"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={w.angka}
+            fontSize="46"
+            fontWeight="800"
+            fontFamily="inherit"
+          >
+            {k.hitung}
+          </text>
+        </>
+      )}
+      <circle cx={dx} cy={dy} r="8" fill="#ffffff" />
+    </svg>
+  );
 }
 
 export function MiniPractice() {
@@ -43,6 +145,7 @@ export function MiniPractice() {
   const [main, setMain] = useState(false);
   const [mulai, setMulai] = useState(false);
   const sesi = useRef<Promise<number | null> | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
   const tRef = useRef(0);
   useEffect(() => {
     tRef.current = t;
@@ -68,23 +171,30 @@ export function MiniPractice() {
     return () => window.clearInterval(id);
   }, [berjalan]);
 
-  // Panduan suara setiap pergantian fase
+  // Panduan suara di awal setiap fase
   const fasePanduan = main ? `${k.siklus}-${k.fase}` : "";
   useEffect(() => {
     if (!fasePanduan) return;
-    const fase = fasePanduan.split("-")[1];
-    if (fase === "tarik") bicara("Tarik napas lewat hidung");
-    else if (fase === "embus") bicara("Embuskan perlahan lewat mulut");
-    else if (fase === "selesai") bicara("Bagus. Kembali bernapas biasa.");
+    const fase = fasePanduan.split("-")[1] as Fase;
+    audio.current?.pause();
+    const a = new Audio(KLIP[fase]);
+    audio.current = a;
+    void a.play().catch(() => {});
   }, [fasePanduan]);
+
+  // Siapkan klip lebih awal agar tidak terlambat saat fase berganti
+  useEffect(() => {
+    for (const src of Object.values(KLIP)) {
+      const a = new Audio(src);
+      a.preload = "auto";
+    }
+  }, []);
 
   useEffect(() => {
     if (selesai && main) void simpan();
   }, [selesai, main, simpan]);
 
-  useEffect(() => () => {
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-  }, []);
+  useEffect(() => () => audio.current?.pause(), []);
 
   function putar() {
     if (selesai) setT(0);
@@ -97,7 +207,7 @@ export function MiniPractice() {
 
   function jeda() {
     setMain(false);
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    audio.current?.pause();
   }
 
   function hentikan() {
@@ -111,14 +221,16 @@ export function MiniPractice() {
     ? "Siap?"
     : selesai
       ? "Selesai"
-      : `${k.fase === "tarik" ? "Tarik napas" : "Embuskan"} · ${k.sisa}`;
+      : k.fase === "tarik"
+        ? "Tarik napas"
+        : "Embuskan";
   const instruksi = !mulai
     ? "Tekan Mulai, lalu ikuti lingkaran: membesar saat menarik napas, mengecil saat mengembuskan."
     : selesai
       ? "Bagus. Bernapaslah kembali seperti biasa dan rasakan tubuh yang lebih tenang."
       : k.fase === "tarik"
-        ? "Tarik napas perlahan lewat hidung, rasakan perut mengembang."
-        : "Embuskan perlahan lewat mulut, biarkan bahu ikut turun dan rileks.";
+        ? "Tarik napas perlahan lewat hidung, perut mengembang lembut."
+        : "Embuskan lewat mulut yang sedikit mengerucut, perut mengempis.";
   const sisa = Math.max(0, Math.ceil(DURASI_MINI - t));
 
   return (
@@ -130,7 +242,10 @@ export function MiniPractice() {
         </p>
       </div>
       <div className="flex flex-col items-start gap-[18px] lg:flex-row">
-        <section className="flex w-full flex-1 flex-col items-center gap-[18px] rounded-[24px] bg-band p-7">
+        <section
+          className="flex w-full flex-1 flex-col items-center gap-[18px] rounded-[24px] p-7"
+          style={{ background: "radial-gradient(ellipse at 50% 45%, #7e2147 0%, #5a1632 55%, #3a0e22 100%)" }}
+        >
           <div className="flex items-center gap-[10px]">
             {Array.from({ length: SIKLUS }, (_, i) => {
               const n = i + 1;
@@ -147,14 +262,13 @@ export function MiniPractice() {
             </span>
           </div>
           <div className="aspect-square w-full max-w-[340px]">
-            <Gambar
-              src="/figma/penanda-tempo-mini.svg"
-              size={340}
-              className="napas-skala size-full"
-              style={{ transform: `scale(${mulai ? k.skala : 0.86})` }}
-            />
+            <PenandaNapas k={k} mulai={mulai} />
           </div>
-          <p aria-live="polite" className="text-center text-[32px] leading-[1.1] font-extrabold text-mustard sm:text-[36px]">
+          <p
+            aria-live="polite"
+            className="text-center text-[32px] leading-[1.1] font-extrabold sm:text-[36px]"
+            style={{ color: mulai && k.fase === "tarik" ? WARNA.tarik.label : WARNA.embus.label }}
+          >
             {label}
           </p>
           <p className="max-w-[460px] text-center text-[17px] leading-[1.5] text-white">{instruksi}</p>

@@ -50,6 +50,8 @@ Untuk melihat tampilan dengan data contoh **tanpa Supabase**, isi `.env.local` d
 - Video panduan: `public/video/latihan.mp4` (5 menit, 720p 30fps, ±11 MB; dikompres dari file asli 68 MB dengan
   `ffmpeg -i video_final.mp4 -c:v libx264 -preset slow -crf 24 -tune animation -r 30 -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart latihan.mp4`).
   Untuk mengganti video, timpa file tersebut (durasi tetap 5 menit).
+- Suara Mini-practice: `public/audio/mini/{tarik,embus,selesai}.mp3`, dibuat dengan ElevenLabs suara "Selva"
+  (model eleven_multilingual_v2), sama dengan narasi video.
 - Sesi dihitung **tuntas** bila video ditonton ≥ 80% dan e-Diary dikonfirmasi "Selesai Latihan". Melompati bagian
   video tidak menambah ketuntasan.
 - Status responden di dashboard: *Perlu perhatian* (memilih "Masih tegang" 2 sesi terakhir), *Perlu pengingat*
