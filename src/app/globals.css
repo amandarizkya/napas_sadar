@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Token warna dari Figma (Mindful Breathing Exercise · Komponen & Warna) */
+@theme {
+  --color-bg: #fbf2e9;
+  --color-card: #ffffff;
+  --color-ink: #2a1a1f;
+  --color-soft: #6e5e60;
+  --color-plum: #7b1f3e;
+  --color-berry: #c8295a;
+  --color-mustard: #f4c353;
+  --color-on-mustard: #4a1226;
+  --color-gold: #d4a23a;
+  --color-leaf: #2f6e4e;
+  --color-peach: #f6dfc0;
+  --color-band: #7b1f3e;
+  --color-line: #eadbcf;
+  --color-blush: #fbe3ea;
+  --color-video: #24121a;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-kartu: 0px 8px 24px -8px #7a1f3d1a;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Lingkaran penanda tempo napas bergerak halus mengikuti fase */
+.napas-skala {
+  transition: transform 0.25s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .napas-skala {
+    transition: none;
+  }
+}
+
+/* Akordeon panduan keamanan */
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open] .tanda-buka {
+  display: none;
+}
+details:not([open]) .tanda-tutup {
+  display: none;
+}
