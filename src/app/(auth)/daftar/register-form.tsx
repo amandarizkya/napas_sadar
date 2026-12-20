@@ -38,6 +38,14 @@ export function RegisterForm() {
         type="date"
         required
         defaultValue={state.fields?.tanggal_lahir}
+        min="1900-01-01"
+        max={new Date().toISOString().slice(0, 10)}
+        onClick={(e) => {
+          // Buka kalender saat kolom atau ikonnya diklik (indikator bawaan disembunyikan).
+          try {
+            e.currentTarget.showPicker?.();
+          } catch {}
+        }}
         className="w-full appearance-none rounded-[12px] border-[1.5px] border-line bg-bg px-[14px] py-[13px] pr-11 text-[16px] leading-[1.5] text-ink outline-none focus:border-berry [&::-webkit-calendar-picker-indicator]:opacity-0"
         ikon={
           <Gambar
